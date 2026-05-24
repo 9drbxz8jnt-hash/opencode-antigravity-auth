@@ -326,11 +326,19 @@ export function normalizeGeminiTools(
       toolDebugMissing += 1;
     }
 
+    if (!newTool.function && newTool.custom) {
+      const custom = newTool.custom as Record<string, unknown>;
+      newTool.function = {
+        name: custom.name || nameCandidate,
+        description: custom.description || newTool.description,
+        input_schema: custom.input_schema || schema,
+      };
+    }
+
     toolDebugSummaries.push(
       `idx=${toolIndex}, hasCustom=${!!newTool.custom}, customSchema=${!!(newTool.custom as Record<string, unknown> | undefined)?.input_schema}, hasFunction=${!!newTool.function}, functionSchema=${!!(newTool.function as Record<string, unknown> | undefined)?.input_schema}`,
     );
 
-    // Strip custom wrappers for Gemini; only function-style is accepted.
     if (newTool.custom) {
       delete newTool.custom;
     }

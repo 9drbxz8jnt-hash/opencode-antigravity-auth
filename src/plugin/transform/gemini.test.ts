@@ -461,6 +461,49 @@ describe("transform/gemini", () => {
       expect(result.toolDebugMissing).toBe(1);
     });
 
+    it("preserves custom-only tool metadata when wrapping function declarations", () => {
+      const payload: RequestPayload = {
+        contents: [],
+        tools: [
+          {
+            custom: {
+              name: "open_file",
+              description: "Open a file safely",
+              input_schema: {
+                type: "object",
+                properties: {
+                  path: { type: "string" },
+                },
+                required: ["path"],
+              },
+            },
+          },
+        ],
+      };
+
+      const result = applyGeminiTransforms(payload, {
+        model: "gemini-3.1-pro-low",
+      });
+
+      expect(result.toolDebugMissing).toBe(0);
+      expect(result.toolDebugSummaries[0]).toContain("hasFunction=true");
+
+      const tools = payload.tools as Array<{ functionDeclarations?: Array<Record<string, unknown>> }>;
+      const declarations = tools[0]?.functionDeclarations;
+      expect(declarations).toHaveLength(1);
+
+      const declaration = declarations?.[0];
+      expect(declaration?.name).toBe("open_file");
+      expect(declaration?.description).toBe("Open a file safely");
+
+      const parameters = declaration?.parameters as Record<string, unknown> | undefined;
+      expect(parameters?.type).toBe("OBJECT");
+      expect(parameters?.required).toEqual(["path"]);
+
+      const properties = parameters?.properties as Record<string, Record<string, unknown>> | undefined;
+      expect(properties?.path?.type).toBe("STRING");
+    });
+
     it("defaults includeThoughts to true when not specified", () => {
       const payload: RequestPayload = { contents: [] };
       applyGeminiTransforms(payload, {
